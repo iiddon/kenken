@@ -1,5 +1,5 @@
 /* Service worker KenKen: network-first, cadangan cache untuk offline. Naikkan VERSION di setiap upload. */
-const VERSION = 'kenken-v1';
+const VERSION = 'kenken-v2';
 const ASSETS = ['./', 'index.html', 'style.css', 'app.js', 'engine.js', 'themes.js', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'favicon-32.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'no-store' })))).then(() => self.skipWaiting()));

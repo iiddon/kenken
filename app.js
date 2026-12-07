@@ -1,7 +1,7 @@
 /* KenKen iiddon — aplikasi */
 (function () {
   'use strict';
-  const APP_VERSION = 1;
+  const APP_VERSION = 2;
   const APP_DATE = '8 Des 2026';
   const STORE_KEY = 'kenken-iiddon';
   const SCHEMA = 1;
@@ -165,26 +165,34 @@
   $('sheetScrim').addEventListener('click', closeSheet);
 
   // ---------------- Tombol kembali (Android) ----------------
-  const PAGE_ID = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  // Dua lapis pengaman, sama seperti Slitherlink: entri riwayat (history) + CloseWatcher.
+  // Dipasang saat halaman tampil, lalu diperkuat setiap ada sentuhan pengguna yang sah.
+  const GID = Date.now() + '-' + Math.random().toString(36).slice(2, 7);
   const hasCW = typeof window.CloseWatcher === 'function';
-  let watcher = null, guardArmed = false, exiting = false;
-  function armGuard() {
+  let watcher = null, exiting = false;
+  function guard(gesture) {
     if (exiting) return;
-    if (hasCW) {
-      if (!watcher) {
-        try { watcher = new CloseWatcher(); watcher.onclose = () => { watcher = null; handleBack(); }; } catch (e) { watcher = null; }
-      }
-      return;
-    }
-    if (!guardArmed) { try { history.pushState({ kk: PAGE_ID }, ''); guardArmed = true; } catch (e) {} }
+    try {
+      const st = history.state, ok = st && st.kk === GID;
+      if (!ok || (gesture && !st.a)) history.pushState({ kk: GID, a: gesture ? 1 : 0 }, '');
+    } catch (e) {}
+    armCW();
   }
+  function armCW() {
+    if (watcher || exiting || !hasCW) return;
+    try {
+      watcher = new CloseWatcher();
+      watcher.onclose = () => { watcher = null; handleBack(); setTimeout(armCW, 0); };
+    } catch (e) { watcher = null; }
+  }
+  ['click', 'touchend', 'pointerup', 'keydown'].forEach((ev) => document.addEventListener(ev, () => guard(true), { capture: true, passive: true }));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') guard(false); });
+  window.addEventListener('pageshow', () => guard(false));
   window.addEventListener('popstate', () => {
-    if (exiting || hasCW) return;
-    guardArmed = false;
+    if (exiting) { try { history.back(); } catch (e) {} return; }
     handleBack();
-    armGuard();
+    guard(false);
   });
-  ['click', 'pointerup', 'touchend', 'keydown'].forEach((ev) => document.addEventListener(ev, armGuard, { capture: true, passive: true }));
   async function handleBack() {
     if (dlgOpen()) { closeDlg(false); return; }
     if (sheetOpen()) { closeSheet(); return; }
@@ -200,12 +208,24 @@
     if (ok) exitApp();
   }
   function exitApp() {
-    exiting = true;
     saveNow();
+    exiting = true;
     if (watcher) { try { watcher.destroy(); } catch (e) {} watcher = null; }
-    try { window.close(); } catch (e) {}
-    setTimeout(() => { try { history.go(-(history.length)); } catch (e) {} }, 80);
-    setTimeout(() => { exiting = false; }, 1500);
+    try { history.back(); } catch (e) {}
+    setTimeout(() => {
+      if (document.visibilityState === 'visible') {
+        try { window.close(); } catch (e) {}
+        toast('Tekan tombol kembali sekali lagi untuk keluar.');
+        setTimeout(() => { exiting = false; }, 3500);
+      }
+    }, 700);
+  }
+  let toastTimer = null;
+  function toast(text) {
+    const t = $('toast');
+    t.textContent = text; t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; }, 3200);
   }
 
   // ---------------- Generator (Web Worker) ----------------
