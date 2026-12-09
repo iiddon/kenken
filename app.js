@@ -1,8 +1,8 @@
 /* KenKen iiddon — aplikasi */
 (function () {
   'use strict';
-  const APP_VERSION = 2;
-  const APP_DATE = '8 Des 2026';
+  const APP_VERSION = 3;
+  const APP_DATE = '10 Des 2026';
   const STORE_KEY = 'kenken-iiddon';
   const SCHEMA = 1;
   const LEVELS = ['mudah', 'sedang', 'sulit', 'ahli'];
@@ -168,10 +168,13 @@
   // Dua lapis pengaman, sama seperti Slitherlink: entri riwayat (history) + CloseWatcher.
   // Dipasang saat halaman tampil, lalu diperkuat setiap ada sentuhan pengguna yang sah.
   const GID = Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+  // Dibuka di dalam Arena Logika: tombol kembali diatur oleh Arena
+  const IN_ARENA=(()=>{try{return window.self!==window.top}catch(_){return true}})();
+
   const hasCW = typeof window.CloseWatcher === 'function';
   let watcher = null, exiting = false;
   function guard(gesture) {
-    if (exiting) return;
+    if (exiting || IN_ARENA) return;
     try {
       const st = history.state, ok = st && st.kk === GID;
       if (!ok || (gesture && !st.a)) history.pushState({ kk: GID, a: gesture ? 1 : 0 }, '');
@@ -179,7 +182,7 @@
     armCW();
   }
   function armCW() {
-    if (watcher || exiting || !hasCW) return;
+    if (watcher || exiting || IN_ARENA || !hasCW) return;
     try {
       watcher = new CloseWatcher();
       watcher.onclose = () => { watcher = null; handleBack(); setTimeout(armCW, 0); };
@@ -193,6 +196,7 @@
     handleBack();
     guard(false);
   });
+  if (IN_ARENA) window.addEventListener('message', (e) => { if (e.source === parent && e.data && e.data.type === 'arena-back') handleBack(); });
   async function handleBack() {
     if (dlgOpen()) { closeDlg(false); return; }
     if (sheetOpen()) { closeSheet(); return; }
@@ -204,6 +208,7 @@
     }
     if (screen === 'win') { goHome(); return; }
     if (screen !== 'home') { goBack(); return; }
+    if(IN_ARENA){try{parent.postMessage({type:'arena-exit'},'*');}catch(_){}return;}
     const ok = await confirmDlg('Keluar dari KenKen?', 'Progres kamu tersimpan otomatis.', 'Keluar');
     if (ok) exitApp();
   }
