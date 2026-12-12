@@ -1,8 +1,8 @@
 /* KenKen iiddon — aplikasi */
 (function () {
   'use strict';
-  const APP_VERSION = 3;
-  const APP_DATE = '10 Des 2026';
+  const APP_VERSION = 4;
+  const APP_DATE = '12 Des 2026';
   const STORE_KEY = 'kenken-iiddon';
   const SCHEMA = 1;
   const LEVELS = ['mudah', 'sedang', 'sulit', 'ahli'];
@@ -112,6 +112,7 @@
     document.body.classList.toggle('dark', !!t.dark);
     document.querySelector('meta[name="theme-color"]').setAttribute('content', t.bg);
     $('orn').innerHTML = ornLayer(t, 20, t.id, 1);
+    if (window.TemaHidup) TemaHidup.apply({ id: t.id, name: t.name, dark: !!t.dark, bg: t.bg, ink: t.ink, acc: t.accent, conf: t.conf });
   }
   function unlockedCount() { return Math.min(THEMES.length, 5 + Math.floor(S.totals.wins / 2)); }
   function winsToUnlock(i) { return Math.max(0, (i - 4) * 2 - S.totals.wins); }
@@ -939,6 +940,7 @@
   // ---------------- Konfeti ----------------
   let confettiRun = 0;
   function confetti() {
+    if (window.TemaHidup) TemaHidup.celebrate();
     if (reduceMotion()) return;
     const run = ++confettiRun;
     const t = themeById(S.settings.theme);
